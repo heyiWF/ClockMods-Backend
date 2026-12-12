@@ -13,6 +13,7 @@ jobs:
       - run: python -m unittest -v
       - name: Docker smoke
         run: |
+          chmod 600 contract.py service.py schema.sql server.py examples/theme.json
           sh deploy.sh up
           docker compose exec -T themes python service.py publish examples/theme.json
           sh deploy.sh backup
