@@ -1,0 +1,13 @@
+services:
+  themes:
+    build: .
+    image: local/clockmods-themes:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8765:8765"]
+    volumes: ["data:/data"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:

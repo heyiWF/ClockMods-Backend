@@ -44,3 +44,21 @@ ID 必须为小写命名空间，最长 120 字符。title 与 author 最多 80 
 日历 ID 前缀为 remote.calendar.，支持 calendar.graphite、calendar.carbon、calendar.paper、calendar.poster、calendar.agenda。options 可指定 0–48 的 cornerRadiusDp 和 contract.py 中 CALENDAR_COLORS 列出的 #AARRGGBB 颜色。没有覆盖的属性继承原生模板。
 
 两类主题都使用 schemaVersion 1，必须有 options 对象，assets 固定为空。同步成功后，已安装版本自动采用新设计。修改过的个人配色独立保存。
+
+## Docker 部署
+
+同时运营两个应用时，推荐直接使用 [Mods-Theme-Console](https://github.com/heyiWF/Mods-Theme-Console) 的三服务部署。单独运行本仓库时，请安装 Docker Engine 和支持 --wait 的 Compose v2，在仓库根目录执行以下命令。
+
+```sh
+sh deploy.sh up
+docker compose exec -T themes python service.py publish examples/theme.json
+curl -fsS http://127.0.0.1:8765/v1/catalog
+sh deploy.sh status
+sh deploy.sh backup
+```
+
+脚本使用 Waitress、非 root 用户和只读容器文件系统，端口仅发布到本机。数据位于 Compose 命名卷 data 的 /data/themes.sqlite3。Windows 可直接执行 docker compose up -d --build --wait。可将自有主题目录只读挂载到 /input，使用 docker compose run --rm -v "$PWD/input:/input:ro" themes python service.py publish /input/theme.json。CLI 可直接发布，只向受信任运维开放容器权限。
+
+升级前执行 sh deploy.sh backup，保留 backups 下生成的 SQLite 快照和当前 git rev-parse HEAD。然后 git pull --ff-only 并再次执行 sh deploy.sh up。回退程序时切回旧提交并重新构建。sh deploy.sh stop 保留数据库，避免使用 down -v。需要恢复数据库时，停止服务并将快照还原到新卷，验证 PRAGMA integrity_check 及 revision，再切换；已经同步到客户端的版本不可倒退。单个主题回退用更高版本重新发布。
+
+排查可运行 sh deploy.sh logs。外部入口由反向代理终止 TLS，仅转发 /v1/。如果已有单独部署，接入统一面板时需在统一 Compose 中指定原卷名，避免两套服务占用同一端口。

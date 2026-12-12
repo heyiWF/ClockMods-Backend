@@ -11,3 +11,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m unittest -v
+      - name: Docker smoke
+        run: |
+          sh deploy.sh up
+          docker compose exec -T themes python service.py publish examples/theme.json
+          sh deploy.sh backup
+          docker compose restart themes
+          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8765/v1/catalog | python -c 'import json,sys; assert json.load(sys.stdin)["revision"] == 1'
+          sh deploy.sh stop

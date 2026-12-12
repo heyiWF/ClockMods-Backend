@@ -5,11 +5,14 @@ import json
 import os
 import re
 import sqlite3
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 from wsgiref.simple_server import make_server
 
-from contract import PRODUCT, validate
+if __package__:
+    from .contract import PRODUCT, validate
+else:
+    from contract import PRODUCT, validate
 
 DB = os.getenv("THEME_DB", f"{PRODUCT}.sqlite3")
 MAX_BYTES = 1024 * 1024
@@ -50,7 +53,26 @@ def snapshot(db):
     return revision
 
 
-def publish(path, manifest, files=None):
+@contextmanager
+def writer(target):
+    """Join a caller's transaction so a review and its publication commit together."""
+    if isinstance(target, sqlite3.Connection):
+        if not target.in_transaction:
+            raise ValueError("expected an active write transaction")
+        db = target
+        if db.execute("SELECT product FROM catalog").fetchone()[0] != PRODUCT:
+            raise ValueError("wrong database")
+        yield db
+        return
+    with closing(sqlite3.connect(target, timeout=15)) as db, db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT product FROM catalog").fetchone()[0] != PRODUCT:
+            raise ValueError("wrong database")
+        yield db
+
+
+def inspect_package(manifest, files=None):
     files = files or {}
     slots = validate(manifest)
     if set(files) != set(slots):
@@ -70,10 +92,14 @@ def publish(path, manifest, files=None):
     if sum(len(data) for key, data in files.items() if key.startswith("font.")) > 32 * MAX_BYTES:
         raise ValueError("font budget exceeded")
 
+    return metadata
+
+
+def publish(path, manifest, files=None):
+    files = files or {}
+    metadata = inspect_package(manifest, files)
     theme_id, version = manifest["id"], manifest["version"]
-    with closing(sqlite3.connect(path)) as db, db:
-        db.execute("PRAGMA foreign_keys=ON")
-        db.execute("BEGIN IMMEDIATE")
+    with writer(path) as db:
         old = db.execute("SELECT version, renderer FROM themes WHERE id=?", (theme_id,)).fetchone()
         if old and (old[0] >= version or old[1] != manifest["renderer"]):
             raise ValueError("increase version and retain the renderer")
@@ -88,8 +114,7 @@ def publish(path, manifest, files=None):
 
 
 def visibility(path, theme_id, listed):
-    with closing(sqlite3.connect(path)) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+    with writer(path) as db:
         if not db.execute("UPDATE themes SET listed=? WHERE id=? AND listed<>?",
                           (listed, theme_id, listed)).rowcount:
             raise ValueError("unknown theme or unchanged visibility")

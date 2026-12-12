@@ -1,0 +1,7 @@
+*
+!service.py
+!contract.py
+!schema.sql
+!server.py
+!examples/
+!examples/*.json

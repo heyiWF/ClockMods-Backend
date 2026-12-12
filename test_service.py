@@ -77,3 +77,10 @@ class CatalogTest(unittest.TestCase):
                         dict(cornerRadiusDp=12), dict(script="test")]:
             with self.assertRaises(ValueError):
                 service.publish(self.db, dict(self.m, version=2, options=options))
+
+    def test_outer_rollback(self):
+        with service.closing(sqlite3.connect(self.db)) as db:
+            db.execute("BEGIN IMMEDIATE")
+            service.publish(db, self.m)
+            db.rollback()
+        self.assertEqual(json.loads(self.request())["revision"], 0)
