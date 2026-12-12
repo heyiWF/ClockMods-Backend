@@ -62,3 +62,9 @@ sh deploy.sh backup
 升级前执行 sh deploy.sh backup，保留 backups 下生成的 SQLite 快照和当前 git rev-parse HEAD。然后 git pull --ff-only 并再次执行 sh deploy.sh up。回退程序时切回旧提交并重新构建。sh deploy.sh stop 保留数据库，避免使用 down -v。需要恢复数据库时，停止服务并将快照还原到新卷，验证 PRAGMA integrity_check 及 revision，再切换；已经同步到客户端的版本不可倒退。单个主题回退用更高版本重新发布。
 
 排查可运行 sh deploy.sh logs。外部入口由反向代理终止 TLS，仅转发 /v1/。如果已有单独部署，接入统一面板时需在统一 Compose 中指定原卷名，避免两套服务占用同一端口。
+
+## 开发者画板
+
+通过统一面板投稿并上架的作品可用 GET 或 HEAD 请求 /v1/designs/{id}/{version}。先读取 /v1/catalog 中已上架的当前版本。未附带画板、已下架、旧版本都返回 404，客户端可回退到版本清单中的原生模板。支持 ETag 与 If-None-Match。升级后首次启动会创建空的 design_releases 表，不改旧版目录协议。
+
+画板以 JSON 保存图层与设备参数，resources 以 SHA-256 为键，值给出 mime 与 size。通过 /v1/assets/{sha256} 读取并核对字节数与摘要。已发布的哈希文件可缓存，下架不撤销已分发的内容。草稿和审核素材不经此接口提供。详见 [画板说明](https://github.com/heyiWF/Mods-Theme-Console/blob/main/STUDIO.md)。

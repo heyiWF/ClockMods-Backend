@@ -36,6 +36,30 @@ class CatalogTest(unittest.TestCase):
         service.visibility(self.db, self.m["id"], True)
         self.assertTrue(json.loads(self.request())["items"][0]["listed"])
 
+    def test_design_requires_a_listed_current_release(self):
+        key = self.m["id"]
+        route = f"/v1/designs/{key}/1"
+        service.publish(self.db, self.m)
+        self.request(route)
+        self.assertEqual(self.status, 404)
+        body = service.encode({"schema": 1, "layers": [], "resources": {}})
+        with service.closing(sqlite3.connect(self.db)) as db, db:
+            db.execute("INSERT INTO design_releases VALUES(?,1,?)", (key, body))
+        self.assertEqual(self.request(route), body)
+        tag = self.headers["ETag"]
+        self.assertEqual(self.request(route, tag), b"")
+        self.assertEqual(self.status, 304)
+        self.assertEqual(self.request(route, method="HEAD"), b"")
+        self.assertEqual(self.headers["Content-Length"], str(len(body)))
+        service.visibility(self.db, key, False)
+        self.request(route, tag)
+        self.assertEqual(self.status, 404)
+        service.visibility(self.db, key, True)
+        self.assertEqual(self.request(route), body)
+        service.publish(self.db, dict(self.m, version=2))
+        self.request(route)
+        self.assertEqual(self.status, 404)
+
     def test_all_examples(self):
         for path in Path("examples").glob("*.json"):
             service.publish(self.db, json.loads(path.read_text(encoding="utf-8")))

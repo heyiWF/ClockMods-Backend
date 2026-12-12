@@ -25,3 +25,8 @@ CREATE TABLE IF NOT EXISTS assets (
     sha256 TEXT PRIMARY KEY CHECK (length(sha256) = 64),
     bytes BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS design_releases (
+    id TEXT NOT NULL, version INTEGER NOT NULL, document BLOB NOT NULL,
+    PRIMARY KEY(id,version),
+    FOREIGN KEY(id,version) REFERENCES releases(id,version)
+);

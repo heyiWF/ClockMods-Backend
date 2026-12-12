@@ -142,6 +142,20 @@ def api(path):
                     return []
                 data = db.execute("SELECT body FROM catalog").fetchone()[0]
                 return reply("200 OK", data, headers + [("Content-Type", "application/json; charset=utf-8")])
+            design = re.fullmatch(r"/v1/designs/([a-z0-9.-]{1,120})/([1-9][0-9]{0,9})", name)
+            if design:
+                row = db.execute("""SELECT d.document FROM design_releases d JOIN themes t
+                    ON t.id=d.id AND t.version=d.version
+                    WHERE t.listed=1 AND d.id=? AND d.version=?""", design.groups()).fetchone()
+                if not row:
+                    return reply("404 Not Found", headers=[("Cache-Control", "no-store")])
+                etag = '"' + hashlib.sha256(row[0]).hexdigest() + '"'
+                headers = [("ETag", etag), ("Cache-Control", "no-cache")]
+                tags = [t.strip().removeprefix("W/") for t in env.get("HTTP_IF_NONE_MATCH", "").split(",")]
+                if etag in tags or "*" in tags:
+                    respond("304 Not Modified", headers)
+                    return []
+                return reply("200 OK", row[0], headers + [("Content-Type", "application/json; charset=utf-8")])
             match = re.fullmatch(r"/v1/assets/([a-f0-9]{64})", name)
             if match:
                 row = db.execute("SELECT bytes FROM assets WHERE sha256=?", (match[1],)).fetchone()
