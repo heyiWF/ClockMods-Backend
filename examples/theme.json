@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "remote.clock.mint",
+  "version": 1,
+  "author": "ClockMods",
+  "title": "薄荷轨道",
+  "renderer": "ultimate.orbit",
+  "options": {
+    "background": "#FF102F2D",
+    "panel": "#FF20534B",
+    "accent": "#FFA2F4CA",
+    "cardShadow": false
+  }
+}

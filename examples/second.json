@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "remote.calendar.moss",
+  "version": 1,
+  "author": "ClockMods",
+  "title": "苔原周历",
+  "renderer": "calendar.agenda",
+  "options": {
+    "panel": "#FFF2FFF4",
+    "accent": "#FF146C4A",
+    "today": "#FF116749",
+    "cornerRadiusDp": 12
+  }
+}
