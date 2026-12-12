@@ -6,8 +6,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m unittest -v
@@ -16,6 +16,7 @@ jobs:
           sh deploy.sh up
           docker compose exec -T themes python service.py publish examples/theme.json
           sh deploy.sh backup
+          python -c 'import sqlite3,glob; db=sqlite3.connect(glob.glob("backups/*.db")[0]); assert db.execute("SELECT revision FROM catalog").fetchone()[0] == 1'
           docker compose restart themes
-          curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8765/v1/catalog | python -c 'import json,sys; assert json.load(sys.stdin)["revision"] == 1'
+          curl --retry 10 --retry-all-errors -fsS http://127.0.0.1:8765/v1/catalog | python -c 'import json,sys; assert json.load(sys.stdin)["revision"] == 1'
           sh deploy.sh stop
