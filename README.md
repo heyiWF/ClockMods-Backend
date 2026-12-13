@@ -68,3 +68,21 @@ sh deploy.sh backup
 通过统一面板投稿并上架的作品可用 GET 或 HEAD 请求 /v1/designs/{id}/{version}。先读取 /v1/catalog 中已上架的当前版本。未附带画板、已下架、旧版本都返回 404，客户端可回退到版本清单中的原生模板。支持 ETag 与 If-None-Match。升级后首次启动会创建空的 design_releases 表，不改旧版目录协议。
 
 画板以 JSON 保存图层与设备参数，resources 以 SHA-256 为键，值给出 mime 与 size。通过 /v1/assets/{sha256} 读取并核对字节数与摘要。已发布的哈希文件可缓存，下架不撤销已分发的内容。草稿和审核素材不经此接口提供。详见 [画板说明](https://github.com/heyiWF/Mods-Theme-Console/blob/main/STUDIO.md)。
+
+## 商店字体与按图层推荐
+
+执行 `python service.py init` 或重新部署以幂等创建字体表，无需清库。运营可在统一面板的「字体商店」管理有分发许可的独立 TTF / OTF。命令行仅面向已在外部验证过字形和授权的文件。
+
+```sh
+python service.py publish-font ./face.ttf --title "示例" --author "作者" --license "OFL-1.1"
+python service.py withdraw-font "$SHA256" 1
+python service.py relist-font "$SHA256" 2
+```
+
+`GET /v1/fonts` 返回产品、schemaVersion 1 和 items，可使用 ETag。每项有 sha256、size、title、author、license、revision、listed。客户端只向同一来源的 `/v1/assets/{sha256}` 请求文件，验证大小和摘要。单文件最多 16 MiB。字体版本采用内容寻址，变更字形需发布新文件。上下架需带当前 revision。下架停止推荐，已发布作品固定使用的资源仍可访问。
+
+Studio 作品沿用 `/v1/designs/{id}/{version}`，图层的 font 属性是该版本 resources 中的字体摘要或内置族名。每个主题最多 8 款字体、共 32 MiB。下载完整画板时自动导入引用的字体，按摘要复用，独立于字体商店是否仍有该条目。手动字体选择仅保存在客户端。现有 catalog 版本不会因单独上架字体而改变。
+
+## 详情目录
+
+`GET /v2/catalog` 保留 v1 的清单及上下架语义，schemaVersion 为 2。每项增加 details，包含 description（作者简介文案，最多 500 字）、updated（发布日，UTC+8）、bytes（清单、画板与去重后的素材总字节数）、fonts（独立字体数量）和 design（画板 SHA-256；原生模板为空串）。发布命令可追加 `--description "主题简介"`。旧版 /v1/catalog 结构及 ETag 不变。

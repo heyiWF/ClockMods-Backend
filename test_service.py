@@ -22,6 +22,42 @@ class CatalogTest(unittest.TestCase):
             self.headers = dict(headers)
         return b"".join(self.api(dict(PATH_INFO=path, REQUEST_METHOD=method, HTTP_IF_NONE_MATCH=tag), start))
 
+    def test_details(self):
+        service.publish(self.db, self.m, description="A short story")
+        data = json.loads(self.request("/v2/catalog"))
+        tag = self.headers["ETag"]
+        self.assertEqual(data["schemaVersion"], 2)
+        info = data["items"][0]["details"]
+        self.assertEqual(info["description"], "A short story")
+        self.assertEqual(info["fonts"], 0)
+        self.assertGreater(info["bytes"], 0)
+        self.assertNotIn("details", json.loads(self.request())["items"][0])
+        self.assertNotEqual(tag, self.headers["ETag"])
+        self.request("/v2/catalog", tag)
+        self.assertEqual(self.status, 304)
+
+    def test_font_shelf(self):
+        self.assertEqual(json.loads(self.request("/v1/fonts"))["items"], [])
+        # Minimal table directory for the transport layer. The console also parses the glyph map.
+        data = b"OTTO\x00\x03" + bytes(6) + b"".join(
+            tag + bytes(4) + bytes.fromhex("0000003c00000001") for tag in (b"head", b"cmap", b"name")) + b"x"
+        for bad in (b"bad", data[:-1], data+b"x"*17*1024*1024):
+            with self.assertRaises(ValueError):
+                service.publish_font(self.db, bad, "Demo", "Test", "SIL OFL")
+        digest = service.publish_font(self.db, data, "Demo", "Test", "SIL OFL")
+        self.assertEqual(json.loads(self.request("/v1/fonts"))["items"][0]["sha256"], digest)
+        etag = self.headers["ETag"]
+        self.request("/v1/fonts", etag)
+        self.assertEqual(self.status, 304)
+        service.font_visibility(self.db, digest, False, 1)
+        self.assertEqual(json.loads(self.request("/v1/fonts", etag))["items"], [])
+        self.assertEqual(self.request("/v1/assets/"+digest), data)
+        with self.assertRaises(ValueError):
+            service.font_visibility(self.db, digest, True, 1)
+        service.font_visibility(self.db, digest, True, 2)
+        self.assertEqual(json.loads(self.request("/v1/fonts"))["items"][0]["revision"], 3)
+        self.assertEqual(json.loads(self.request())["revision"], 0)
+
     def test_release_update_and_withdraw(self):
         self.assertEqual(json.loads(self.request())["items"], [])
         self.assertEqual(service.publish(self.db, self.m), 1)

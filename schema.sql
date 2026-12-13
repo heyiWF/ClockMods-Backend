@@ -30,3 +30,15 @@ CREATE TABLE IF NOT EXISTS design_releases (
     PRIMARY KEY(id,version),
     FOREIGN KEY(id,version) REFERENCES releases(id,version)
 );
+
+CREATE TABLE IF NOT EXISTS font_shelf (
+    sha256 TEXT PRIMARY KEY REFERENCES assets(sha256),
+    title TEXT NOT NULL, author TEXT NOT NULL, license TEXT NOT NULL,
+    listed INTEGER NOT NULL CHECK(listed IN (0,1)),
+    revision INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS release_notes (
+    id TEXT NOT NULL, version INTEGER NOT NULL, description TEXT NOT NULL,
+    PRIMARY KEY(id,version), FOREIGN KEY(id,version) REFERENCES releases(id,version)
+);
